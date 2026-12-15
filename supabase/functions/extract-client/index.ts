@@ -24,7 +24,19 @@ const REASONS_FOR_CONTACT = [
   'Other',
 ];
 
+const AT_HOME_ABORTION_FACTS = 'At Home Abortion Facts';
+
+function normalizeHowFoundUs(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase().replace(/[-‐‑–—]/g, ' ').replace(/\s+/g, ' ').replace(/[.!]+$/, '').trim();
+  if (/^(?:at )?home abortion(?: facts)?$/.test(normalized)) {
+    return AT_HOME_ABORTION_FACTS;
+  }
+  return value.trim() || null;
+}
+
 const HOW_FOUND_OPTIONS = [
+  AT_HOME_ABORTION_FACTS,
   'Facebook',
   'Instagram',
   'Word of mouth',
@@ -101,6 +113,11 @@ Return exactly these keys:
 Rules:
 - Return ONLY valid JSON, no markdown, no explanation, no code fences
 - For dropdown fields, value MUST exactly match the listed options or be null
+- howFoundUs identifies how the client found PHSA, not the channel used for this conversation.
+- When the client says they were referred by, sent by, got our number from, or found us through "AT HOME ABORTION FACTS", "home abortion", or "at home abortion", set howFoundUs to exactly "At Home Abortion Facts". Match these names regardless of capitalisation, extra spaces or hyphens. A short answer such as "home abortion" to a question about how they found PHSA also counts.
+- An explicit At Home Abortion Facts referral takes precedence over generic labels such as Facebook, Other social media, or Referral, even when the conversation is on Facebook or WhatsApp.
+- Do not infer this referral from a general request for or discussion of abortion at home. A staff question mentioning the organisation without client confirmation, or an explicit denial of that referral, does not establish the source.
+- This incoming referral belongs in howFoundUs. Do not put it in referral1 or referral2 unless PHSA separately refers the client onward to that organisation.
 - If a field cannot be determined, use null
 - Pay special attention to extracting the clientName and firstContactDate — these are the most important fields
 
@@ -156,7 +173,7 @@ ${chat}`;
       age:               (parsed.age != null ? String(parsed.age) : null),
       sex:               (parsed.sex as string | null) ?? null,
       reasonForContact:  (parsed.reasonForContact as string | null) ?? null,
-      howFoundUs:        (parsed.howFoundUs as string | null) ?? null,
+      howFoundUs:        normalizeHowFoundUs(parsed.howFoundUs),
       phoneNumber:       (parsed.phoneNumber as string | null) ?? null,
       province,
       referral1,

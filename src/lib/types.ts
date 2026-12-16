@@ -8,6 +8,7 @@ export interface Client {
   sex: string | null;
   reason_for_contact: string | null;
   how_found_us: string | null;
+  contact_channel?: string | null;
   phone_number: string | null;
   country?: string | null;
   locality?: string | null;

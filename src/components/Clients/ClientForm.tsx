@@ -38,6 +38,14 @@ const empty: ClientInsert = {
   status: 'Active',
 };
 
+// Keep the field component stable across form edits so inputs retain focus.
+const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div>
+    <label className="label">{label}</label>
+    {children}
+  </div>
+);
+
 export default function ClientForm({ initial, onSubmit, onCancel, submitLabel = 'Save Client' }: Props) {
   const [form, setForm] = useState<ClientInsert>({ ...empty, ...initial });
   const [saving, setSaving] = useState(false);
@@ -98,13 +106,6 @@ export default function ClientForm({ initial, onSubmit, onCancel, submitLabel = 
       setSaving(false);
     }
   };
-
-  const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div>
-      <label className="label">{label}</label>
-      {children}
-    </div>
-  );
 
   const centreNames = Array.from(new Set([...centres.map(c => c.name), "Pearl's Office"]));
 

@@ -18,6 +18,7 @@ const empty: ClientInsert = {
   sex: null,
   reason_for_contact: null,
   how_found_us: null,
+  contact_channel: null,
   phone_number: null,
   country: null,
   locality: null,
@@ -151,6 +152,13 @@ export default function ClientForm({ initial, onSubmit, onCancel, submitLabel = 
             </select>
           </Field>
         )}
+        <Field label="Contact Channel">
+          <select className="select" value={form.contact_channel ?? ''} onChange={e => set('contact_channel', e.target.value)}>
+            <option value="">Unspecified</option>
+            <option value="Facebook">Facebook</option>
+            <option value="WhatsApp">WhatsApp</option>
+          </select>
+        </Field>
         <Field label="How Found PHSA">
           <input className="input" value={form.how_found_us ?? ''} onChange={e => set('how_found_us', e.target.value)} placeholder="e.g. Facebook, Google, Friend..." />
         </Field>

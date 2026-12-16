@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { ClientInsert } from '../lib/types';
+import { ClientInsert, MADE_CONTACT_OPTIONS } from '../lib/types';
 import ClientForm from '../components/Clients/ClientForm';
 import Spinner from '../components/ui/Spinner';
 import Modal from '../components/ui/Modal';
@@ -37,6 +37,7 @@ function mapExtracted(data: Record<string, any>, defaultHowFoundUs?: string): Pa
     province:           data.province          || null,
     referral_1:         data.referral1         || null,
     referral_2:         data.referral2         || null,
+    made_contact_with_pc: MADE_CONTACT_OPTIONS.find(option => option === data.madeContactWithPC) ?? null,
     notes:              data.notes             || null,
   };
 }

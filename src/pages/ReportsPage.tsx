@@ -24,21 +24,21 @@ function sheetFromChartData(data: ChartRow[], categoryLabel: string): XLSX.WorkS
   const rows = [
     [categoryLabel, 'Count', '%'],
     ...sorted.map(r => [r.name, r.value, total > 0 ? parseFloat(((r.value / total) * 100).toFixed(1)) : 0]),
-    ['TOTAL', total, 100],
+    ['TOTAL', total, total > 0 ? 100 : 0],
   ];
   return XLSX.utils.aoa_to_sheet(rows);
 }
 
 function sheetFromClients(clients: Client[]): XLSX.WorkSheet {
   const headers = [
-    'Date', 'Client Name', 'Status', 'Age', 'Sex', 'Province',
+    'Date', 'First Contact Time', 'Client Name', 'Status', 'Age', 'Sex', 'Province',
     'Reason for Contact', 'How Found Us', 'Phone Number',
     'Referral 1', 'Referral 2', 'Made Contact with PC',
     'Decision', 'Closed Date', 'Conclusion',
     'Testimony Potential', 'Notes', "Mari's Note",
   ];
   const rows = clients.map(c => [
-    c.first_contact_date ?? '', c.client_name ?? '', c.status ?? 'Active',
+    c.first_contact_date ?? '', c.first_contact_time?.slice(0,5) ?? '', c.client_name ?? '', c.status ?? 'Active',
     c.age ?? '', c.sex ?? '', c.province ?? '',
     c.reason_for_contact ?? '', c.how_found_us ?? '', c.phone_number ?? '',
     c.referral_1 ?? '', c.referral_2 ?? '', c.made_contact_with_pc ?? '',
@@ -48,7 +48,7 @@ function sheetFromClients(clients: Client[]): XLSX.WorkSheet {
   ]);
   const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
   ws['!cols'] = [
-    {wch:12},{wch:24},{wch:8},{wch:6},{wch:8},{wch:14},{wch:38},{wch:18},{wch:16},
+    {wch:12},{wch:18},{wch:24},{wch:8},{wch:6},{wch:8},{wch:14},{wch:38},{wch:18},{wch:16},
     {wch:22},{wch:22},{wch:20},{wch:10},{wch:12},{wch:34},{wch:18},{wch:40},{wch:30},
   ];
   return ws;
@@ -149,6 +149,7 @@ export default function ReportsPage(_: Props) {
       [],
       ['Metric', 'Value'],
       ['Total Clients', kpis.total],
+      ['Clients With Recorded Contact Time', stats.timeBands.reduce((sum, row) => sum + row.value, 0)],
       ['Female', kpis.female],
       ['Male', kpis.male],
       ['Average Age', kpis.avg_age ?? '—'],
@@ -162,6 +163,7 @@ export default function ReportsPage(_: Props) {
     XLSX.utils.book_append_sheet(wb, sheetFromChartData(stats.byProvince, 'Province'), 'By Province');
     XLSX.utils.book_append_sheet(wb, sheetFromChartData(stats.byDecision.map((r: ChartRow) => ({ name: decisionLabel(r.name), value: r.value })), 'Decision'), 'Decisions');
     XLSX.utils.book_append_sheet(wb, sheetFromChartData(stats.byConclusion, 'Conclusion'), 'Conclusions');
+    XLSX.utils.book_append_sheet(wb, sheetFromChartData(stats.timeBands, 'Time of First Contact'), 'Contact Time');
     XLSX.writeFile(wb, excelFilename);
   };
 
@@ -306,7 +308,7 @@ export default function ReportsPage(_: Props) {
           <ReportBarChart title="How Clients Found PHSA" data={stats.byHowFound} color="#22d3ee" leftMargin={160} showTable tableLabel="How Found PHSA" />
           <ReportBarChart title="Decisions" data={stats.byDecision.map((r: ChartRow) => ({ name: decisionLabel(r.name), value: r.value }))} color="#fb7185" leftMargin={120} showTable tableLabel="Decision" />
           <ReportBarChart title="Conclusions" data={stats.byConclusion} color="#34d399" leftMargin={120} showTable tableLabel="Conclusion" />
-          <ContactTimeChart data={stats.timeBands} />
+          <ContactTimeChart data={stats.timeBands} showTable />
         </div>
       )}
     </div>

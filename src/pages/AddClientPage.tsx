@@ -47,6 +47,8 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
   const [mode, setMode] = useState<Mode>('facebook');
   const [fbChat, setFbChat] = useState('');
   const [waChat, setWaChat] = useState('');
+  const [waSection, setWaSection] = useState('');
+  const [waSectionOpen, setWaSectionOpen] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [extracted, setExtracted] = useState<Partial<ClientInsert> | null>(null);
@@ -86,6 +88,8 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
       setExtracted(null);
       setFbChat('');
       setWaChat('');
+      setWaSection('');
+      setWaSectionOpen(false);
       onSuccess();
     }, 1500);
   };
@@ -121,6 +125,8 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
       setExtracted(null);
       setFbChat('');
       setWaChat('');
+      setWaSection('');
+      setWaSectionOpen(false);
       onSuccess();
     }, 1500);
   };
@@ -162,7 +168,17 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
   const activeClass = 'bg-gradient-to-r from-primary-600 to-accent-600 text-white shadow-sm';
   const inactiveClass = 'text-slate-500 hover:text-slate-700';
 
-  const ChatExtractPanel = ({ source }: { source: 'facebook' | 'whatsapp' }) => {
+  const appendWhatsAppSection = () => {
+    if (!waSection.trim()) return;
+    setWaChat(current => current.trimEnd() + (current.trim() ? '\n\n' : '') + waSection.trim());
+    setWaSection('');
+    setWaSectionOpen(false);
+    setExtracted(null);
+    setExtractError(null);
+  };
+
+  // Render in place so the chat input retains focus and its caret across edits.
+  const renderChatExtractPanel = (source: 'facebook' | 'whatsapp') => {
     const text    = source === 'facebook' ? fbChat : waChat;
     const setText = source === 'facebook' ? setFbChat : setWaChat;
     const label   = source === 'facebook' ? 'Paste Facebook Messenger Chat' : 'Paste WhatsApp chat export here';
@@ -187,7 +203,24 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
           </div>
           <div>
             <label className="label">{label}</label>
-            <textarea className="input font-mono text-xs" rows={10} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} />
+            <textarea className="input font-mono text-xs" aria-label={label} rows={10} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} disabled={extracting} />
+            {source === 'whatsapp' && (
+              <div className="mt-3 space-y-3">
+                <p className="text-xs text-slate-500">If WhatsApp stops copying at an image, voice note or document, copy the next text section and add it below. All sections will be combined before extraction. Attachments themselves are not read.</p>
+                {!waSectionOpen ? (
+                  <button type="button" className="btn-secondary" disabled={extracting || !waChat.trim()} onClick={() => setWaSectionOpen(true)}>+ Add another copied section</button>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                    <label className="label" htmlFor="whatsapp-next-section">Paste the next section after the attachment</label>
+                    <textarea id="whatsapp-next-section" className="input font-mono text-xs" rows={4} value={waSection} onChange={e => setWaSection(e.target.value)} placeholder="Paste the next copied messages here..." disabled={extracting} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" className="btn-primary" disabled={extracting || !waSection.trim()} onClick={appendWhatsAppSection}>Add to conversation</button>
+                      <button type="button" className="btn-secondary" onClick={() => { setWaSection(''); setWaSectionOpen(false); }}>Cancel</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           {extractError && (
             <div className="mt-3 flex items-center gap-2 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 text-sm text-rose-700">
@@ -196,7 +229,7 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
             </div>
           )}
           <div className="mt-4">
-            <button onClick={() => handleExtract(source)} disabled={!text.trim() || extracting} className="btn-primary">
+            <button onClick={() => handleExtract(source)} disabled={!text.trim() || extracting || (source === 'whatsapp' && waSectionOpen)} className="btn-primary">
               {extracting ? (
                 <><Spinner size="sm" /> Extracting with Claude...</>
               ) : (
@@ -217,7 +250,7 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
               <ClientForm
                 initial={extracted}
                 onSubmit={handleSave}
-                onCancel={() => { setExtracted(null); setText(''); }}
+                onCancel={() => { setExtracted(null); setText(''); if (source === 'whatsapp') { setWaSection(''); setWaSectionOpen(false); } }}
                 submitLabel="Save Client"
               />
             </div>
@@ -242,8 +275,8 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
         ))}
       </div>
 
-      {mode === 'facebook' && <ChatExtractPanel source="facebook" />}
-      {mode === 'whatsapp' && <ChatExtractPanel source="whatsapp" />}
+      {mode === 'facebook' && renderChatExtractPanel('facebook')}
+      {mode === 'whatsapp' && renderChatExtractPanel('whatsapp')}
       {mode === 'manual' && (
         <div className="card p-5">
           <h3 className="font-semibold text-slate-700 text-sm mb-4">New Client Details</h3>

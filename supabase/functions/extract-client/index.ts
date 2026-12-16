@@ -46,6 +46,17 @@ function normalizeReferral(value: unknown): string | null {
 }
 
 const MADE_CONTACT_OPTIONS = ['Yes', 'No', 'Partially', 'Planning to', 'Not sure'];
+const DECISION_OPTIONS = ['P', 'AB-P', 'AD-P', 'MIS', 'AB-AB', 'Other', 'Unknown'];
+
+function resolveDecision(value: unknown, evidenceValue: unknown, chat: string): string | null {
+  const rawDecision = cleanText(value);
+  const decision = DECISION_OPTIONS.find(option => option.toLowerCase() === rawDecision?.toLowerCase());
+  const evidence = cleanText(evidenceValue);
+  if (!decision || !evidence) return null;
+  const comparable = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!comparable(chat).includes(comparable(evidence)) || evidence.endsWith('?')) return null;
+  return decision;
+}
 
 const HOW_FOUND_OPTIONS = [
   AT_HOME_ABORTION_FACTS,
@@ -174,6 +185,8 @@ Return exactly these keys:
 - referral1: string or null — the first actual onward referral destination from PHSA. Accept the name of ANY organisation, individual counsellor or office, including those outside South Africa and not in the list. Known centres (examples, not exhaustive): ${JSON.stringify(centreNames.slice(0, 40))}
 - referral2: string or null — a second distinct actual onward referral destination if applicable. Do not list a proposed referral that was replaced by a later correction.
 - madeContactWithPC: string or null — whether the client actually made contact with a referred pregnancy centre, counsellor, office or other onward support organisation. Must exactly match one of: ${JSON.stringify(MADE_CONTACT_OPTIONS)}.
+- decision: string or null — the client's latest explicitly stated pregnancy decision or confirmed outcome. Must exactly match one of: ${JSON.stringify(DECISION_OPTIONS)}. Use AB-P for abortion-minded clients who subsequently decide to keep their baby; P for parenting where there is no initial intention to have an abortion; AD-P for an explicit adoption plan; MIS for confirmed miscarriage; AB-AB for an explicitly attempted or completed abortion; Other for a confirmed decision/outcome not represented by these codes; Unknown for explicit indecision or uncertain outcome. Use null if no decision or outcome is established.
+- decisionEvidence: string or null — exact verbatim words from the conversation that establish the client's latest decision/outcome (prefer the client's own words); no paraphrase. If nothing is established return null. A short unambiguous reply to a decision question is valid.
 - notes: string or null — brief summary of the conversation
 
 Rules:
@@ -189,6 +202,7 @@ Rules:
 - Treat "home abortion fact" (singular) as another alias for "At Home Abortion Facts" when used as a referral source.
 - For madeContactWithPC, review all follow-up messages and distinguish a referral from actual contact. Set Yes when the client confirms speaking to, messaging with, meeting, or receiving a call/reply from the referred centre (including Door of Hope), even if the centre initiated the contact. A clear yes in response to a question about whether they contacted the centre or whether the centre called them is confirmation. If notes describe confirmed contact, the field must also be Yes.
 - Set Partially for an explicit attempt to reach the centre without successful two-way contact; Planning to for stated intent to contact them; No for an explicit confirmation that contact has not occurred; Not sure for explicit uncertainty. If a centre is merely recommended, a number is shared, a referral is made by PHSA, or the client says only that they will contact them, never infer Yes. Mere referral or a follow-up question without an answer is not evidence of contact. Use null when no status is established. Prefer the latest explicit update when the status changes.
+- Determine decision from the entire conversation, including the final follow-up messages. A confirmed later decision takes precedence over an earlier intention or an interim option considered. When a client initially wanted/planned an abortion but later explicitly says she has decided to keep her baby, record AB-P even if she considered adoption in between. If she explicitly decides to keep/raise her baby and there is no prior abortion intent, record P. Do not infer parenting, abortion prevention, adoption, miscarriage or abortion from PHSA's advice, a referral, lack of access, questions, silence or a tentative discussion alone. A request for abortion information or a referral alone is not an attempted abortion. Do not infer a medical outcome or which organisation caused a decision. If the notes describe an established decision, the decision field must agree and decisionEvidence must be verbatim.
 - If a field cannot be determined, use null
 - Pay special attention to extracting the clientName and firstContactDate — these are the most important fields
 
@@ -258,6 +272,7 @@ ${normalizedChat}`;
       referral1,
       referral2,
       madeContactWithPC: MADE_CONTACT_OPTIONS.find(option => option.toLowerCase() === cleanText(parsed.madeContactWithPC)?.toLowerCase()) ?? null,
+      decision:          resolveDecision(parsed.decision, parsed.decisionEvidence, String(chat)),
       notes:             (parsed.notes as string | null) ?? null,
     };
 

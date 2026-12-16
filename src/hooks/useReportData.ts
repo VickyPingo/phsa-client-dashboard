@@ -28,10 +28,10 @@ const EMPTY_STATS: ReportStats = {
   byDecision: [], byConclusion: [], timeBands: [],
 };
 
-type RpcRow = { label: string; count: number };
+type RpcRow = { label?: string; count?: number; name?: string; value?: number };
 
 function normalize(data: RpcRow[] | null): ChartRow[] {
-  return (data ?? []).map(r => ({ name: r.label, value: Number(r.count) }));
+  return (data ?? []).map(r => ({ name: r.label ?? r.name ?? 'Unknown', value: Number(r.count ?? r.value ?? 0) }));
 }
 
 export function useReportData(dateFrom: string, dateTo: string) {

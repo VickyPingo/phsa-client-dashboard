@@ -9,6 +9,8 @@ export interface Client {
   reason_for_contact: string | null;
   how_found_us: string | null;
   phone_number: string | null;
+  country?: string | null;
+  locality?: string | null;
   province: string | null;
   referral_1: string | null;
   referral_2: string | null;

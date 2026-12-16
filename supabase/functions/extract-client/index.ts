@@ -45,6 +45,8 @@ function normalizeReferral(value: unknown): string | null {
   return name;
 }
 
+const MADE_CONTACT_OPTIONS = ['Yes', 'No', 'Partially', 'Planning to', 'Not sure'];
+
 const HOW_FOUND_OPTIONS = [
   AT_HOME_ABORTION_FACTS,
   'Facebook',
@@ -155,6 +157,7 @@ Return exactly these keys:
 - province: string or null — South African province only; must exactly match one of: ${JSON.stringify(PROVINCES)}. Use null for clients outside South Africa.
 - referral1: string or null — the first actual onward referral destination from PHSA. Accept the name of ANY organisation, individual counsellor or office, including those outside South Africa and not in the list. Known centres (examples, not exhaustive): ${JSON.stringify(centreNames.slice(0, 40))}
 - referral2: string or null — a second distinct actual onward referral destination if applicable. Do not list a proposed referral that was replaced by a later correction.
+- madeContactWithPC: string or null — whether the client actually made contact with a referred pregnancy centre, counsellor, office or other onward support organisation. Must exactly match one of: ${JSON.stringify(MADE_CONTACT_OPTIONS)}.
 - notes: string or null — brief summary of the conversation
 
 Rules:
@@ -168,6 +171,8 @@ Rules:
 - For location, prefer the client's explicit location even if a phone number looks South African. Record other countries in country and their city or county in locality, not province.
 - When PHSA corrects or replaces an earlier proposed referral, extract the final destination. "Pearl's office", "Pearl’s Office" or "Pearls Office" should be recorded as "Pearl's Office", including when a follow-up asks whether Pearl's office called. Record it as an onward referral even if contact has not yet been confirmed. Do not infer that the client made contact from a follow-up question alone.
 - Treat "home abortion fact" (singular) as another alias for "At Home Abortion Facts" when used as a referral source.
+- For madeContactWithPC, review all follow-up messages and distinguish a referral from actual contact. Set Yes when the client confirms speaking to, messaging with, meeting, or receiving a call/reply from the referred centre (including Door of Hope), even if the centre initiated the contact. A clear yes in response to a question about whether they contacted the centre or whether the centre called them is confirmation. If notes describe confirmed contact, the field must also be Yes.
+- Set Partially for an explicit attempt to reach the centre without successful two-way contact; Planning to for stated intent to contact them; No for an explicit confirmation that contact has not occurred; Not sure for explicit uncertainty. If a centre is merely recommended, a number is shared, a referral is made by PHSA, or the client says only that they will contact them, never infer Yes. Mere referral or a follow-up question without an answer is not evidence of contact. Use null when no status is established. Prefer the latest explicit update when the status changes.
 - If a field cannot be determined, use null
 - Pay special attention to extracting the clientName and firstContactDate — these are the most important fields
 
@@ -236,6 +241,7 @@ ${normalizedChat}`;
       province,
       referral1,
       referral2,
+      madeContactWithPC: MADE_CONTACT_OPTIONS.find(option => option.toLowerCase() === cleanText(parsed.madeContactWithPC)?.toLowerCase()) ?? null,
       notes:             (parsed.notes as string | null) ?? null,
     };
 

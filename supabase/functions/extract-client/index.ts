@@ -56,7 +56,22 @@ const HOW_FOUND_OPTIONS = [
   'Other social media',
   'Referral',
   'Other',
+  'WhatsApp',
+  'Unknown',
 ];
+
+function resolveHowFoundUs(value: unknown, evidenceValue: unknown, chat: string): string {
+  const source = normalizeHowFoundUs(value);
+  const option = HOW_FOUND_OPTIONS.find(item => item.toLowerCase() === source?.toLowerCase());
+  const evidence = cleanText(evidenceValue);
+  if (!option || option === 'Unknown' || !evidence) return 'Unknown';
+
+  // Do not use the platform name from an unanswered staff or automatic greeting.
+  const comparable = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!comparable(chat).includes(comparable(evidence))) return 'Unknown';
+  if (/\?$|\bhow (?:did|do|have) you (?:find|hear)|\bhow you found\b|\bhow you heard\b/i.test(evidence)) return 'Unknown';
+  return option;
+}
 
 function resolveMessengerTimestamp(line: string, localNow: Date): { date: string; time: string } | null {
   const match = line.trim().match(/^(today|yesterday|sun(?:day)?|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?)[,\s]+(\d{1,2}):([0-5]\d)(?:\s*(am|pm))?$/i);
@@ -150,7 +165,8 @@ Return exactly these keys:
 - age: string or null — client's age as a number string or "Unknown"
 - sex: "F", "M", "Unknown", or null
 - reasonForContact: string or null — must exactly match one of: ${JSON.stringify(REASONS_FOR_CONTACT)}
-- howFoundUs: string or null — must exactly match one of: ${JSON.stringify(HOW_FOUND_OPTIONS)}
+- howFoundUs: string — must exactly match one of: ${JSON.stringify(HOW_FOUND_OPTIONS)}. Default to Unknown unless the client explicitly states how they found PHSA.
+- howFoundEvidence: string or null — exact verbatim words from the CLIENT's message that establish how they found PHSA. Quote the full relevant answer without paraphrasing (a one-word answer is valid if it directly answers the referral-source question). If the client never answers the question or the source is unclear, return null. This is not a notes summary.
 - phoneNumber: string or null
 - country: string or null — the client's current country of residence, e.g. "South Africa", "Kenya"; use the full country name. Do not confuse PHSA's location or the referral centre's country with the client's location. If the client's country is not established, use null.
 - locality: string or null — the client's city, town, county or region as stated, e.g. "Ruiru, Kiambu County".
@@ -163,7 +179,7 @@ Return exactly these keys:
 Rules:
 - Return ONLY valid JSON, no markdown, no explanation, no code fences
 - For dropdown fields, value MUST exactly match the listed options or be null
-- howFoundUs identifies how the client found PHSA, not the channel used for this conversation.
+- howFoundUs identifies how the client found PHSA, NOT the channel used for this conversation. Neither Facebook Messenger nor WhatsApp implies the source. A volunteer or automated greeting asking how the client found the Facebook page is NOT evidence. An unanswered question, a greeting or a mention of Facebook/WhatsApp by staff must result in Unknown. If the client responds to other questions (age, pregnancy, etc.) but not how they found PHSA, return Unknown and null howFoundEvidence, never Facebook or WhatsApp. Only classify a named source when the client's own response explicitly establishes it. A known referral source requires a matching verbatim howFoundEvidence quote.
 - When the client says they were referred by, sent by, got our number from, or found us through "AT HOME ABORTION FACTS", "home abortion", or "at home abortion", set howFoundUs to exactly "At Home Abortion Facts". Match these names regardless of capitalisation, extra spaces or hyphens. A short answer such as "home abortion" to a question about how they found PHSA also counts.
 - An explicit At Home Abortion Facts referral takes precedence over generic labels such as Facebook, Other social media, or Referral, even when the conversation is on Facebook or WhatsApp.
 - Do not infer this referral from a general request for or discussion of abortion at home. A staff question mentioning the organisation without client confirmation, or an explicit denial of that referral, does not establish the source.
@@ -234,7 +250,7 @@ ${normalizedChat}`;
       age:               (parsed.age != null ? String(parsed.age) : null),
       sex:               (parsed.sex as string | null) ?? null,
       reasonForContact:  (parsed.reasonForContact as string | null) ?? null,
-      howFoundUs:        normalizeHowFoundUs(parsed.howFoundUs),
+      howFoundUs:        resolveHowFoundUs(parsed.howFoundUs, parsed.howFoundEvidence, String(chat)),
       phoneNumber:       (parsed.phoneNumber as string | null) ?? null,
       country,
       locality:           cleanText(parsed.locality),

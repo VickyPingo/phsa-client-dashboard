@@ -56,6 +56,33 @@ const HOW_FOUND_OPTIONS = [
   'Other',
 ];
 
+function resolveMessengerTimestamp(line: string, localNow: Date): { date: string; time: string } | null {
+  const match = line.trim().match(/^(today|yesterday|sun(?:day)?|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?)[,\s]+(\d{1,2}):([0-5]\d)(?:\s*(am|pm))?$/i);
+  if (!match) return null;
+  const label = match[1].toLowerCase();
+  let hours = Number(match[2]);
+  const minutes = Number(match[3]);
+  const period = match[4]?.toLowerCase();
+  if (period) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (period === 'pm' ? 12 : 0);
+  } else if (hours > 23) return null;
+
+  let daysAgo = label === 'yesterday' ? 1 : 0;
+  if (label !== 'today' && label !== 'yesterday') {
+    const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const target = weekdays.indexOf(label.slice(0, 3));
+    daysAgo = (localNow.getUTCDay() - target + 7) % 7;
+    if (daysAgo === 0 && hours * 60 + minutes > localNow.getUTCHours() * 60 + localNow.getUTCMinutes()) daysAgo = 7;
+  }
+  const date = new Date(localNow.getTime());
+  date.setUTCDate(date.getUTCDate() - daysAgo);
+  return {
+    date: date.toISOString().slice(0, 10),
+    time: `${String(hours).padStart(2, '0')}:${match[3]}`,
+  };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -95,7 +122,15 @@ Deno.serve(async (req: Request) => {
       if (c.province) centreLookup[c.name.toLowerCase()] = c.province;
     }
 
-    const today = new Date().toISOString().split("T")[0];
+    // Messenger's relative weekday labels are based on the importer's South African calendar (UTC+02:00).
+    const localNow = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const today = localNow.toISOString().slice(0, 10);
+    const chatLines = String(chat).split(/\r?\n/);
+    const firstTimestamp = resolveMessengerTimestamp(chatLines.find(line => line.trim()) ?? '', localNow);
+    const normalizedChat = chatLines.map(line => {
+      const stamp = resolveMessengerTimestamp(line, localNow);
+      return stamp ? stamp.date + ' ' + stamp.time : line;
+    }).join('\n');
 
     const prompt = `You are a data extraction assistant for Pregnancy Help South Africa (PHSA). Extract client information from this conversation and return ONLY a JSON object.
 
@@ -108,7 +143,7 @@ IMPORTANT — the chat may be in different formats:
 
 Return exactly these keys:
 - clientName: string or null — the client's full name (the person seeking help, NOT the PHSA volunteer). Look for: standalone name lines, "[Name]:" prefix, "Hello [Name]" greetings from staff, or sender names in timestamps like "DD Mon YYYY, HH:MM - ClientName: message"
-- firstContactDate: ISO date string YYYY-MM-DD or null — the date of the FIRST message in the conversation. Look carefully for date stamps like "27 May 2026", "2026-05-27", "27/05/2026" anywhere in the text
+- firstContactDate: ISO date string YYYY-MM-DD or null — the date of the FIRST message in the conversation. Recent Messenger day-only timestamps have been expanded to full dates against the South African calendar; today is ${today}. Use the first message timestamp, not the import date. Look carefully for date stamps like "27 May 2026", "2026-05-27", "27/05/2026" anywhere in the text
 - firstContactTime: string HH:MM (24-hour) or null — the time of the FIRST message. Look for times appearing next to date stamps, e.g. "27 May 2026, 17:32" → "17:32", "2026-05-27 09:15" → "09:15", "[09:34]" → "09:34", "19:17 -" → "19:17". Always return in HH:MM 24-hour format
 - age: string or null — client's age as a number string or "Unknown"
 - sex: "F", "M", "Unknown", or null
@@ -137,7 +172,7 @@ Rules:
 - Pay special attention to extracting the clientName and firstContactDate — these are the most important fields
 
 Chat:
-${chat}`;
+${normalizedChat}`;
 
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -189,8 +224,8 @@ ${chat}`;
 
     const result = {
       clientName:        (parsed.clientName as string | null) ?? null,
-      firstContactDate:  (parsed.firstContactDate as string | null) ?? today,
-      firstContactTime:  (parsed.firstContactTime as string | null) ?? null,
+      firstContactDate:  firstTimestamp?.date ?? (parsed.firstContactDate as string | null) ?? today,
+      firstContactTime:  firstTimestamp?.time ?? (parsed.firstContactTime as string | null) ?? null,
       age:               (parsed.age != null ? String(parsed.age) : null),
       sex:               (parsed.sex as string | null) ?? null,
       reasonForContact:  (parsed.reasonForContact as string | null) ?? null,

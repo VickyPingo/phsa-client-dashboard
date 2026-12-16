@@ -406,7 +406,7 @@ export function DecisionChart({ data }: { data: ChartRow[] }) {
 
 const TIME_BAND_ORDER = ['Morning', 'Lunch', 'Afternoon', 'Evening', 'Night', 'Early Hours'];
 
-export function ContactTimeChart({ data }: { data: ChartRow[] }) {
+export function ContactTimeChart({ data, showTable = false }: { data: ChartRow[]; showTable?: boolean }) {
   const isMobile = useIsMobile();
   const ordered = TIME_BAND_ORDER.map(name => ({
     name,
@@ -431,7 +431,8 @@ export function ContactTimeChart({ data }: { data: ChartRow[] }) {
       {total === 0 && (
         <p className="text-xs text-slate-400 text-center mt-2">No time data yet</p>
       )}
-      <p className="text-xs text-slate-400 mt-2">Based on clients added via chat extraction</p>
+      {showTable && total > 0 && <DataTable data={ordered} categoryLabel="Time of First Contact" />}
+      <p className="text-xs text-slate-400 mt-2">Based on {total.toLocaleString()} clients with a recorded first-contact time. Clients without a time are excluded.</p>
     </ChartCard>
   );
 }

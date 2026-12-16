@@ -29,10 +29,20 @@ const AT_HOME_ABORTION_FACTS = 'At Home Abortion Facts';
 function normalizeHowFoundUs(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const normalized = value.trim().toLowerCase().replace(/[-‐‑–—]/g, ' ').replace(/\s+/g, ' ').replace(/[.!]+$/, '').trim();
-  if (/^(?:at )?home abortion(?: facts)?$/.test(normalized)) {
+  if (/^(?:at )?home abortion(?: facts?)?$/.test(normalized)) {
     return AT_HOME_ABORTION_FACTS;
   }
   return value.trim() || null;
+}
+
+function cleanText(value: unknown): string | null {
+  return typeof value === 'string' ? value.trim() || null : null;
+}
+
+function normalizeReferral(value: unknown): string | null {
+  const name = cleanText(value);
+  if (name && /^pearl['’]?s?\s+office\.?$/i.test(name)) return "Pearl's Office";
+  return name;
 }
 
 const HOW_FOUND_OPTIONS = [
@@ -105,9 +115,11 @@ Return exactly these keys:
 - reasonForContact: string or null — must exactly match one of: ${JSON.stringify(REASONS_FOR_CONTACT)}
 - howFoundUs: string or null — must exactly match one of: ${JSON.stringify(HOW_FOUND_OPTIONS)}
 - phoneNumber: string or null
-- province: string or null — must exactly match one of: ${JSON.stringify(PROVINCES)}
-- referral1: string or null — first referral centre name mentioned. Known centres: ${JSON.stringify(centreNames.slice(0, 40))}
-- referral2: string or null — second referral centre if mentioned
+- country: string or null — the client's current country of residence, e.g. "South Africa", "Kenya"; use the full country name. Do not confuse PHSA's location or the referral centre's country with the client's location. If the client's country is not established, use null.
+- locality: string or null — the client's city, town, county or region as stated, e.g. "Ruiru, Kiambu County".
+- province: string or null — South African province only; must exactly match one of: ${JSON.stringify(PROVINCES)}. Use null for clients outside South Africa.
+- referral1: string or null — the first actual onward referral destination from PHSA. Accept the name of ANY organisation, individual counsellor or office, including those outside South Africa and not in the list. Known centres (examples, not exhaustive): ${JSON.stringify(centreNames.slice(0, 40))}
+- referral2: string or null — a second distinct actual onward referral destination if applicable. Do not list a proposed referral that was replaced by a later correction.
 - notes: string or null — brief summary of the conversation
 
 Rules:
@@ -118,6 +130,9 @@ Rules:
 - An explicit At Home Abortion Facts referral takes precedence over generic labels such as Facebook, Other social media, or Referral, even when the conversation is on Facebook or WhatsApp.
 - Do not infer this referral from a general request for or discussion of abortion at home. A staff question mentioning the organisation without client confirmation, or an explicit denial of that referral, does not establish the source.
 - This incoming referral belongs in howFoundUs. Do not put it in referral1 or referral2 unless PHSA separately refers the client onward to that organisation.
+- For location, prefer the client's explicit location even if a phone number looks South African. Record other countries in country and their city or county in locality, not province.
+- When PHSA corrects or replaces an earlier proposed referral, extract the final destination. "Pearl's office", "Pearl’s Office" or "Pearls Office" should be recorded as "Pearl's Office", including when a follow-up asks whether Pearl's office called. Record it as an onward referral even if contact has not yet been confirmed. Do not infer that the client made contact from a follow-up question alone.
+- Treat "home abortion fact" (singular) as another alias for "At Home Abortion Facts" when used as a referral source.
 - If a field cannot be determined, use null
 - Pay special attention to extracting the clientName and firstContactDate — these are the most important fields
 
@@ -154,17 +169,23 @@ ${chat}`;
       if (match) parsed = JSON.parse(match[0]);
     }
 
-    const referral1 = (parsed.referral1 as string | null) ?? null;
-    const referral2 = (parsed.referral2 as string | null) ?? null;
+    const referral1 = normalizeReferral(parsed.referral1);
+    const referral2 = normalizeReferral(parsed.referral2);
+    let country = cleanText(parsed.country);
+    if (country && /^(south africa|sa|rsa)$/i.test(country)) country = 'South Africa';
+    const foreign = country !== null && country !== 'South Africa';
+    let province = foreign ? null : cleanText(parsed.province);
+    if (province && !PROVINCES.includes(province)) province = null;
 
-    // Auto-fill province from referral centre if AI didn't find it
-    let province = (parsed.province as string | null) ?? null;
-    if (!province && referral1) {
+    // Auto-fill a South African province only for local or unknown-country referrals.
+    if (!foreign && !province && referral1) {
       province = centreLookup[referral1.toLowerCase()] ?? null;
     }
-    if (!province && referral2) {
+    if (!foreign && !province && referral2) {
       province = centreLookup[referral2.toLowerCase()] ?? null;
     }
+    if (province && !PROVINCES.includes(province)) province = null;
+    if (!country && province) country = 'South Africa';
 
     const result = {
       clientName:        (parsed.clientName as string | null) ?? null,
@@ -175,6 +196,8 @@ ${chat}`;
       reasonForContact:  (parsed.reasonForContact as string | null) ?? null,
       howFoundUs:        normalizeHowFoundUs(parsed.howFoundUs),
       phoneNumber:       (parsed.phoneNumber as string | null) ?? null,
+      country,
+      locality:           cleanText(parsed.locality),
       province,
       referral1,
       referral2,

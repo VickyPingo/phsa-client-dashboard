@@ -77,6 +77,7 @@ export default function ClientDetailModal({ client, onClose, onUpdate, onDelete 
               <Heart className="w-3 h-3" /> Testimony
             </span>
           )}
+          {(client.country || client.province) && <Badge color="teal">{client.country || 'South Africa'}</Badge>}
           {client.province && <Badge color="teal">{client.province}</Badge>}
         </div>
 
@@ -89,6 +90,8 @@ export default function ClientDetailModal({ client, onClose, onUpdate, onDelete 
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Detail label="Country" value={client.country || (client.province ? 'South Africa' : null)} />
+          <Detail label="City / Town / County" value={client.locality} />
           <Detail label="Reason for Contact" value={client.reason_for_contact} />
           <Detail label="How Found PHSA" value={client.how_found_us} />
           <Detail label="Referral 1" value={client.referral_1} />

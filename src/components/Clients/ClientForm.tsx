@@ -19,6 +19,8 @@ const empty: ClientInsert = {
   reason_for_contact: null,
   how_found_us: null,
   phone_number: null,
+  country: null,
+  locality: null,
   province: null,
   referral_1: null,
   referral_2: null,
@@ -48,6 +50,18 @@ export default function ClientForm({ initial, onSubmit, onCancel, submitLabel = 
     setForm(f => ({ ...f, [key]: value || null }));
   };
 
+  const isSouthAfrica = (country: string | null | undefined) =>
+    !country || /^(south africa|sa|rsa)$/i.test(country.trim());
+
+  // A South African province must not be assigned to an international client.
+  const handleCountryChange = (value: string) => {
+    setForm(f => ({
+      ...f,
+      country: value || null,
+      province: isSouthAfrica(value) ? f.province : null,
+    }));
+  };
+
   // Auto-set status when closed_date changes
   const handleClosedDateChange = (value: string) => {
     setForm(f => ({
@@ -62,9 +76,12 @@ export default function ClientForm({ initial, onSubmit, onCancel, submitLabel = 
   const handleReferralChange = (key: 'referral_1' | 'referral_2', value: string) => {
     setForm(f => {
       const updated = { ...f, [key]: value || null };
-      if (!f.province) {
+      if (!f.province && isSouthAfrica(f.country)) {
         const matched = provinceByName[value.toLowerCase()];
-        if (matched) updated.province = matched;
+        if (matched) {
+          updated.province = matched;
+          if (!updated.country) updated.country = 'South Africa';
+        }
       }
       return updated;
     });
@@ -88,7 +105,7 @@ export default function ClientForm({ initial, onSubmit, onCancel, submitLabel = 
     </div>
   );
 
-  const centreNames = centres.map(c => c.name);
+  const centreNames = Array.from(new Set([...centres.map(c => c.name), "Pearl's Office"]));
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
@@ -116,12 +133,24 @@ export default function ClientForm({ initial, onSubmit, onCancel, submitLabel = 
             <option value="Unknown">Unknown</option>
           </select>
         </Field>
-        <Field label="Province">
-          <select className="select" value={form.province ?? ''} onChange={e => set('province', e.target.value)}>
-            <option value="">Select province</option>
-            {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-          </select>
+        <Field label="Country">
+          <input className="input" list="client-country-options" value={form.country ?? ''} onChange={e => handleCountryChange(e.target.value)} placeholder="e.g. South Africa, Kenya" />
+          <datalist id="client-country-options">
+            <option value="South Africa" />
+            <option value="Kenya" />
+          </datalist>
         </Field>
+        <Field label="City / Town / County">
+          <input className="input" value={form.locality ?? ''} onChange={e => set('locality', e.target.value)} placeholder="e.g. Ruiru, Kiambu County" />
+        </Field>
+        {isSouthAfrica(form.country) && (
+          <Field label="Province (South Africa)">
+            <select className="select" value={form.province ?? ''} onChange={e => setForm(f => ({ ...f, province: e.target.value || null, country: e.target.value ? 'South Africa' : f.country }))}>
+              <option value="">Select province</option>
+              {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="How Found PHSA">
           <input className="input" value={form.how_found_us ?? ''} onChange={e => set('how_found_us', e.target.value)} placeholder="e.g. Facebook, Google, Friend..." />
         </Field>

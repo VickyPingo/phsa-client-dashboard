@@ -32,6 +32,8 @@ function mapExtracted(data: Record<string, any>, defaultHowFoundUs?: string): Pa
     reason_for_contact: data.reasonForContact  || null,
     how_found_us:       data.howFoundUs        || defaultHowFoundUs || null,
     phone_number:       data.phoneNumber       || null,
+    country:            data.country           || null,
+    locality:           data.locality          || null,
     province:           data.province          || null,
     referral_1:         data.referral1         || null,
     referral_2:         data.referral2         || null,
@@ -98,6 +100,9 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
         updates[key] = value;
       }
     });
+    if (newData.country && !/^(south africa|sa|rsa)$/i.test(newData.country.trim())) {
+      updates.province = null;
+    }
     const { error } = await supabase
       .from('phsa_clients')
       .update(updates)

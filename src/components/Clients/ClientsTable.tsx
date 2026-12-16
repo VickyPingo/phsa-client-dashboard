@@ -172,6 +172,14 @@ export default function ClientsTable({ clients, loading, totalCount, page, pageC
       header: 'Client',
       cell: i => <span className="font-medium text-slate-800">{i.getValue()}</span>,
     }),
+    col.accessor('contact_channel', {
+      header: 'Contact Channel',
+      cell: i => {
+        const channel = i.getValue();
+        if (!channel) return <span className="text-slate-400 text-xs">—</span>;
+        return <span className={"inline-flex rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap " + (channel === 'WhatsApp' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700')}>{channel}</span>;
+      },
+    }),
     col.accessor('status', {
       header: 'Status',
       cell: i => <StatusBadge status={i.getValue() ?? 'Active'} />,

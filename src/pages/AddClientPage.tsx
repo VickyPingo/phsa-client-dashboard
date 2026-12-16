@@ -21,7 +21,7 @@ interface DuplicateWarning {
 
 type Mode = 'facebook' | 'whatsapp' | 'manual';
 
-function mapExtracted(data: Record<string, any>, defaultHowFoundUs?: string): Partial<ClientInsert> {
+function mapExtracted(data: Record<string, any>): Partial<ClientInsert> {
   const today = new Date().toISOString().split('T')[0];
   return {
     client_name:        data.clientName        || '',
@@ -30,7 +30,7 @@ function mapExtracted(data: Record<string, any>, defaultHowFoundUs?: string): Pa
     age:                data.age ? String(data.age) : null,
     sex:                data.sex               || null,
     reason_for_contact: data.reasonForContact  || null,
-    how_found_us:       data.howFoundUs        || defaultHowFoundUs || null,
+    how_found_us:       data.howFoundUs        || 'Unknown',
     phone_number:       data.phoneNumber       || null,
     country:            data.country           || null,
     locality:           data.locality          || null,
@@ -67,8 +67,7 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
       });
       if (error) throw new Error(error.message || 'Extraction failed. Please try again.');
       if (data?.error) throw new Error(data.error);
-      const defaultHowFoundUs = source === 'whatsapp' ? 'WhatsApp' : undefined;
-      setExtracted(mapExtracted(data, defaultHowFoundUs));
+      setExtracted(mapExtracted(data));
     } catch (err: any) {
       setExtractError(err.message || 'Something went wrong.');
     } finally {

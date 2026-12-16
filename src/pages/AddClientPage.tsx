@@ -68,7 +68,7 @@ export default function AddClientPage({ onSuccess, onViewClient }: Props) {
       });
       if (error) throw new Error(error.message || 'Extraction failed. Please try again.');
       if (data?.error) throw new Error(data.error);
-      setExtracted(mapExtracted(data));
+      setExtracted({ ...mapExtracted(data), contact_channel: source === 'whatsapp' ? 'WhatsApp' : 'Facebook' });
     } catch (err: any) {
       setExtractError(err.message || 'Something went wrong.');
     } finally {

@@ -55,13 +55,13 @@ export function newClientsPerMonth(clients: Client[], year: number) {
 
 export function csvExport(clients: Client[]): string {
   const headers = [
-    'ID','First Contact','Client Name','Volunteer','Age','Sex',
+    'ID','First Contact','First Contact Time','Client Name','Volunteer','Age','Sex',
     'Reason','How Found','Phone','Province','Referral 1','Referral 2',
     'Follow Up','Contact Made','Decision','Closed','Conclusion',
     'Testimony','Notes'
   ];
   const rows = clients.map(c => [
-    c.id, c.first_contact_date ?? '', c.client_name, c.volunteer ?? '',
+    c.id, c.first_contact_date ?? '', c.first_contact_time?.slice(0,5) ?? '', c.client_name, c.volunteer ?? '',
     c.age ?? '', c.sex ?? '', c.reason_for_contact ?? '', c.how_found_us ?? '',
     c.phone_number ?? '', c.province ?? '', c.referral_1 ?? '', c.referral_2 ?? '',
     c.follow_up_date ?? '', c.made_contact_with_pc ?? '', c.decision ?? '',
